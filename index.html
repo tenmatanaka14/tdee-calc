@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消費カロリー計算</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#16222E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="消費カロリー">
+<style>
+:root{
+  --paper:#EDF0F3; --surface:#FFFFFF; --ink:#16222E; --ink-soft:#5A6B7A;
+  --line:#D2DAE1; --teal:#1F6F8B; --teal-deep:#14505F;
+  --amber:#B5822A; --alert:#B33D26; --grow:#2C7355;
+  --mono:"SFMono-Regular",Consolas,"Roboto Mono","Courier New",monospace;
+  --jp:"Hiragino Kaku Gothic ProN","Yu Gothic Medium","Yu Gothic",Meiryo,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--jp);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px 80px}
+
+.top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:26px 0 18px;border-bottom:2px solid var(--ink)}
+.top h1{font-size:20px;margin:0;letter-spacing:.06em;font-weight:700}
+.top .sub{font-family:var(--mono);font-size:12px;color:var(--ink-soft);letter-spacing:.08em}
+.savestate{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+.savestate.on{color:var(--grow)}
+
+.result{position:sticky;top:0;z-index:20;margin:0 0 22px;display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:1px;background-color:#2C3E4C}
+.result > div{background:var(--ink);padding:16px 20px}
+.result .k{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#9FB3C4}
+.result .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:600;line-height:1.2;color:#fff}
+.result .main .v{font-size:46px}
+.result .sub2 .v{font-size:26px}
+.result .v small{font-size:13px;font-weight:400;color:#9FB3C4;margin-left:4px}
+.result .note{font-size:11px;color:#9FB3C4;margin-top:2px}
+@media (max-width:700px){
+  .result{grid-template-columns:1fr 1fr;position:static}
+  .result .main{grid-column:1/-1}
+  .result .main .v{font-size:38px}
+}
+
+.card{background:var(--surface);border:1px solid var(--line);padding:22px 24px;margin:0 0 20px}
+.card > h2{font-size:13px;letter-spacing:.14em;margin:0 0 4px;font-weight:700;text-transform:uppercase;font-family:var(--mono);color:var(--teal-deep)}
+.card > .lead{font-size:13px;color:var(--ink-soft);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px 20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.sub-h{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--ink-soft);margin:0 0 10px}
+.daycol{border:1px solid var(--line);padding:16px 18px;margin:0 0 16px}
+.daycol .dh{font-size:14px;font-weight:700;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.daycol .dh small{font-weight:400;color:var(--ink-soft);font-size:12px;margin-left:8px}
+
+label.f{display:block;font-size:13px;font-weight:600;color:var(--ink-soft);margin:0 0 5px}
+label.f .hint{font-weight:400;font-size:12px}
+input[type=number],input[type=date],input[type=text],select{width:100%;font-family:var(--mono);font-size:16px;padding:9px 10px;border:1px solid var(--line);background:#FBFCFD;color:var(--ink)}
+select,input[type=text]{font-family:var(--jp)}
+input:focus,select:focus{outline:2px solid var(--teal);outline-offset:-1px;background:#fff}
+.field{margin:0}
+
+.btn{font-family:var(--jp);font-size:15px;font-weight:700;cursor:pointer;padding:11px 20px;border:1px solid var(--teal-deep);background:var(--teal);color:#fff;letter-spacing:.04em}
+.btn:hover{background:var(--teal-deep)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--teal-deep)}
+.btn.ghost:hover{background:#E4EEF1}
+.btn.danger{background:transparent;color:var(--alert);border-color:var(--alert)}
+.btn.danger:hover{background:#F7E7E3}
+.btn.sm{font-size:13px;padding:7px 13px}
+.btnrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;align-items:center}
+
+.msg{padding:12px 16px;border-left:4px solid var(--teal);background:#E9F1F4;font-size:14px;margin:14px 0}
+.msg.warn{border-left-color:var(--amber);background:#FAF3E4}
+.msg.alert{border-left-color:var(--alert);background:#F9E9E5}
+.msg.good{border-left-color:var(--grow);background:#E7F2ED}
+.msg strong{display:block;margin-bottom:2px}
+
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-size:11px;letter-spacing:.08em;color:var(--ink-soft);border-bottom:1px solid var(--ink)}
+th:first-child,td:first-child{text-align:left;font-family:var(--jp)}
+tr.total td{border-top:2px solid var(--ink);border-bottom:none;font-weight:700;padding-top:10px}
+tr.dim td{color:var(--ink-soft)}
+tr.floorless td{background:#F9E9E5;color:#7A2A1B}
+tr.startrow td{background:#EDF0F3;font-weight:700}
+td.bar{width:30%;padding-right:0}
+.barwrap{height:10px;background:#EDF0F3;position:relative;display:block}
+.barwrap i{display:block;height:100%;background:var(--teal)}
+.barwrap i.rest{background:#B9C6D0}
+
+.loglist{margin-top:14px;border-top:1px solid var(--ink)}
+.logrow{display:flex;align-items:center;gap:14px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.logrow .d{font-family:var(--mono);font-weight:600;min-width:96px}
+.logrow .m{color:var(--ink-soft);font-size:13px;flex:1;font-family:var(--mono)}
+.empty{padding:22px 0;color:var(--ink-soft);font-size:14px}
+.tag{font-size:11px;background:var(--teal);color:#fff;padding:2px 8px}
+
+.customrow{display:grid;grid-template-columns:1.4fr .7fr .7fr 1fr auto;gap:10px;align-items:end;margin:0 0 10px}
+@media (max-width:700px){.customrow{grid-template-columns:1fr 1fr;}.customrow .field:first-child{grid-column:1/-1}}
+
+.divider{height:1px;background:var(--line);margin:22px 0}
+.small{font-size:13px;color:var(--ink-soft)}
+.hidden{display:none !important}
+
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;background:var(--ink);color:#fff;padding:12px 18px;display:none;align-items:center;gap:16px;font-size:14px;z-index:60}
+.undo.show{display:flex}
+.undo button{background:none;border:1px solid #4E626F;color:#fff;padding:5px 12px;cursor:pointer;font-family:var(--jp);font-size:13px}
+
+@media (max-width:640px){.card{padding:18px 16px}.wrap{padding:0 12px 60px}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <h1>消費カロリー計算</h1>
+  <span class="sub">PERSONAL / OFFLINE / v2</span>
+  <span class="savestate" id="savestate">自動保存オン</span>
+</div>
+
+<div class="result" id="result">
+  <div class="main">
+    <div class="k">1日の消費カロリー / 週平均</div>
+    <div class="v" id="rTdee">—</div>
+    <div class="note" id="rNote">InBodyの基礎代謝を入れると計算が始まります</div>
+  </div>
+  <div class="sub2">
+    <div class="k">BMR / 基礎代謝(InBody)</div>
+    <div class="v" id="rBmr">—</div>
+    <div class="note" id="rBmrSrc">未入力</div>
+  </div>
+  <div class="sub2">
+    <div class="k">PAL / 活動レベル</div>
+    <div class="v" id="rPal">—</div>
+    <div class="note" id="rPalNote">勤務日と休日の加重平均</div>
+  </div>
+</div>
+
+<div id="warnBox"></div>
+
+<!-- ============ 1. InBody ============ -->
+<div class="card">
+  <h2>1 — InBody <span style="font-family:var(--jp);text-transform:none;letter-spacing:0;color:var(--alert);font-weight:700;font-size:12px">必須</span></h2>
+  <p class="lead">基礎代謝は<strong>InBodyの実測値だけ</strong>を使います(計算式による推定は使いません)。体脂肪量か体脂肪率のどちらかを入れると、推移の予測も出せます。</p>
+  <div class="grid">
+    <div class="field"><label class="f" for="ib_date">測定日</label><input type="date" id="ib_date"></div>
+    <div class="field"><label class="f" for="ib_bmr">基礎代謝 <span class="hint">kcal・必須</span></label><input type="number" id="ib_bmr" step="1" min="600" max="4000"></div>
+    <div class="field"><label class="f" for="ib_weight">体重 <span class="hint">kg・必須</span></label><input type="number" id="ib_weight" step="0.1" min="25" max="250"></div>
+    <div class="field"><label class="f" for="ib_fatmass">体脂肪量 <span class="hint">kg</span></label><input type="number" id="ib_fatmass" step="0.1" min="0" max="150"></div>
+    <div class="field"><label class="f" for="ib_fatpct">体脂肪率 <span class="hint">%</span></label><input type="number" id="ib_fatpct" step="0.1" min="1" max="70"></div>
+  </div>
+  <div id="ibCheck"></div>
+  <div class="btnrow">
+    <button class="btn" id="ibSave">この測定値を保存</button>
+    <span class="small">測るたびに追加してください。履歴が「推移」の実測ラインになります。</span>
+  </div>
+  <div class="divider"></div>
+  <div class="sub-h">測定履歴(実測の推移)</div>
+  <div class="loglist" id="ibList"></div>
+</div>
+
+<!-- ============ 2. 生活時間 ============ -->
+<div class="card">
+  <h2>2 — Daily activity</h2>
+  <p class="lead">PALは<strong>勤務日と休日を分けて</strong>積み上げ、週で平均します。時間はだいたいでOK。24時間に足りないぶんは自動で「その他(座って過ごす)」になります。</p>
+
+  <div class="grid" style="margin-bottom:18px">
+    <div class="field"><label class="f" for="workdays">勤務日数 <span class="hint">日/週</span></label><input type="number" id="workdays" step="1" min="0" max="7" value="5"></div>
+    <div class="field"><label class="f" for="sleep">睡眠 <span class="hint">時間/日</span></label><input type="number" id="sleep" step="0.5" min="0" max="14" value="7"></div>
+    <div class="field">
+      <label class="f" for="walkSpeed">歩く速さ <span class="hint">歩数→歩行時間の換算に使用</span></label>
+      <select id="walkSpeed">
+        <option value="slow">ゆっくり(強度2.8)</option>
+        <option value="normal" selected>ふつう(強度3.5)</option>
+        <option value="fast">速い(強度4.3)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <!-- 勤務日 -->
+    <div class="daycol">
+      <div class="dh">勤務日 <small id="wdCount">週5日</small></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label class="f" for="w_stand">立ち作業 <span class="hint">h</span></label><input type="number" id="w_stand" step="0.5" min="0" max="16" value="2"></div>
+        <div class="field"><label class="f" for="w_standHeavy">立ち作業の重さ</label>
+          <select id="w_standHeavy"><option value="1.8">軽い(接客・レジ等)</option><option value="2.0" selected>ふつう</option><option value="3.0">体を使う(運搬等)</option></select></div>
+        <div class="field"><label class="f" for="w_sit">座り作業+休憩 <span class="hint">h</span></label><input type="number" id="w_sit" step="0.5" min="0" max="16" value="6"></div>
+        <div class="field"><label class="f" for="w_steps">歩数 <span class="hint">歩/勤務日</span></label><input type="number" id="w_steps" step="100" min="0" max="60000" value="7000"></div>
+      </div>
+      <div class="divider" style="margin:16px 0"></div>
+      <div class="sub-h">通勤(往復)</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="field">
+          <label class="f" for="commuteType">手段</label>
+          <select id="commuteType">
+            <option value="home">在宅(通勤なし)</option>
+            <option value="walk">徒歩のみ</option>
+            <option value="bike">自転車</option>
+            <option value="train" selected>電車・バス</option>
+            <option value="car">車</option>
+          </select>
+        </div>
+        <div class="field" id="wrapCommuteWalk"><label class="f" for="commuteWalk">歩く時間 <span class="hint">分/片道</span></label><input type="number" id="commuteWalk" step="1" min="0" max="180" value="15"></div>
+        <div class="field" id="wrapCommuteRide"><label class="f" for="commuteRide">乗車時間 <span class="hint">分/片道</span></label><input type="number" id="commuteRide" step="1" min="0" max="240" value="30"></div>
+        <div class="field" id="wrapCommuteBike"><label class="f" for="commuteBike">自転車 <span class="hint">分/片道</span></label><input type="number" id="commuteBike" step="1" min="0" max="180" value="0"></div>
+        <div class="field" id="wrapCommuteDrive"><label class="f" for="commuteDrive">運転 <span class="hint">分/片道</span></label><input type="number" id="commuteDrive" step="1" min="0" max="240" value="0"></div>
+      </div>
+    </div>
+
+    <!-- 休日 -->
+    <div class="daycol">
+      <div class="dh">休日 <small id="odCount">週2日</small></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label class="f" for="o_out">外出・立って過ごす <span class="hint">h</span></label><input type="number" id="o_out" step="0.5" min="0" max="16" value="2"></div>
+        <div class="field"><label class="f" for="o_steps">歩数 <span class="hint">歩/休日</span></label><input type="number" id="o_steps" step="100" min="0" max="60000" value="4000"></div>
+      </div>
+      <div class="divider" style="margin:16px 0"></div>
+      <div class="sub-h">家事(毎日共通)</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label class="f" for="chores">合計 <span class="hint">h/日</span></label><input type="number" id="chores" step="0.5" min="0" max="12" value="1"></div>
+        <div class="field"><label class="f" for="choresLevel">強度</label>
+          <select id="choresLevel"><option value="1.8">軽め(料理・洗い物)</option><option value="2.5" selected>普通(掃除・洗濯)</option><option value="3.5">しっかり(大掃除等)</option></select></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-h">運動(週単位・自動で日割り)</div>
+  <div class="grid">
+    <div class="field"><label class="f" for="wtFreq">筋トレ <span class="hint">回/週</span></label><input type="number" id="wtFreq" step="1" min="0" max="14" value="3"></div>
+    <div class="field"><label class="f" for="wtMin">1回 <span class="hint">分</span></label><input type="number" id="wtMin" step="5" min="0" max="240" value="60"></div>
+    <div class="field"><label class="f" for="wtLevel">強度</label>
+      <select id="wtLevel"><option value="3.5">自重・軽め</option><option value="5.0" selected>中重量</option><option value="6.0">高重量・追い込む</option></select></div>
+    <div class="field"><label class="f" for="caFreq">有酸素 <span class="hint">回/週</span></label><input type="number" id="caFreq" step="1" min="0" max="14" value="2"></div>
+    <div class="field"><label class="f" for="caMin">1回 <span class="hint">分</span></label><input type="number" id="caMin" step="5" min="0" max="240" value="30"></div>
+    <div class="field"><label class="f" for="caType">種類</label>
+      <select id="caType"><option value="walk" selected>ウォーキング</option><option value="jog">ジョギング(7.0)</option><option value="run">ランニング速め(9.8)</option><option value="swim">水泳ゆっくり(6.0)</option><option value="bike">サイクリング(6.8)</option></select></div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sub-h">その他の活動(あれば追加・より正確になります)</div>
+  <div id="customList"></div>
+  <div class="btnrow" style="margin-top:6px">
+    <button class="btn ghost sm" id="addCustom">+ 活動を追加</button>
+    <span class="small">例:入浴、買い物、階段、球技、子どもと遊ぶ など</span>
+  </div>
+</div>
+
+<!-- ============ 3. 内訳 ============ -->
+<div class="card">
+  <h2>3 — Breakdown</h2>
+  <p class="lead">週平均1日あたりの内訳。「その他(座って過ごす)」が長すぎたら、どこかの入れ忘れのサインです。</p>
+  <div id="breakdown"><p class="empty">InBodyの基礎代謝を入れると表示されます。</p></div>
+</div>
+
+<!-- ============ 4. 推移 ============ -->
+<div class="card">
+  <h2>4 — Progress</h2>
+  <p class="lead">摂取カロリーを決めると、月ごとの<strong>体重・脂肪量・脂肪率</strong>の見通しを出します。筋肉(除脂肪体重)は減らさない前提です。実測(InBody履歴)は黄色の点で重なります。</p>
+  <div class="grid">
+    <div class="field"><label class="f" for="pg_intake">1日の摂取カロリー <span class="hint">kcal</span></label><input type="number" id="pg_intake" step="10" min="500" max="8000" value="2000"></div>
+    <div class="field"><label class="f" for="pg_months">何ヶ月先まで <span class="hint">1〜60</span></label><input type="number" id="pg_months" step="1" min="1" max="60" value="6"></div>
+    <div class="field"><label class="f" for="pg_floor">体脂肪率の下限 <span class="hint">%・これ未満は警告表示</span></label><input type="number" id="pg_floor" step="0.5" min="3" max="40" value="10"></div>
+  </div>
+  <div id="pgBody" style="margin-top:16px"><p class="empty">InBodyの体重と体脂肪量(または体脂肪率)が必要です。</p></div>
+</div>
+
+<!-- ============ 5. 実測で確かめる ============ -->
+<div class="card">
+  <h2>5 — Check against reality</h2>
+  <p class="lead">上のPALは推定です。過去の数字4つで、実際の消費カロリーを逆算して答え合わせできます。</p>
+  <div class="grid">
+    <div class="field"><label class="f" for="ck_days">期間 <span class="hint">日数(7日以上)</span></label><input type="number" id="ck_days" step="1" min="7" max="365" placeholder="30"></div>
+    <div class="field"><label class="f" for="ck_intake">1日平均の摂取カロリー <span class="hint">kcal</span></label><input type="number" id="ck_intake" step="10" min="500" max="8000" placeholder="2000"></div>
+    <div class="field"><label class="f" for="ck_start">開始時の体重 <span class="hint">kg</span></label><input type="number" id="ck_start" step="0.1" min="25" max="250" placeholder="65.4"></div>
+    <div class="field"><label class="f" for="ck_end">終了時の体重 <span class="hint">kg</span></label><input type="number" id="ck_end" step="0.1" min="25" max="250" placeholder="63.4"></div>
+  </div>
+  <div class="btnrow"><button class="btn ghost" id="ckBtn">逆算する</button></div>
+  <div id="ckResult"></div>
+</div>
+
+<!-- ============ 6. データ ============ -->
+<div class="card">
+  <h2>6 — Data</h2>
+  <p class="lead">入力は自動で保存されます。消す前に、まず書き出し。</p>
+  <div class="btnrow">
+    <button class="btn" id="exportBtn">全データを書き出す</button>
+    <button class="btn ghost" id="importBtn">ファイルから読み込む</button>
+    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+    <button class="btn danger" id="resetBtn">全部消して初期状態に戻す</button>
+  </div>
+  <p class="small" style="margin-top:16px">
+    データはこの端末のブラウザの中だけに保存されます(どこにも送信しません)。<br>
+    健康管理の補助として使うものです。医療的な助言ではありません。
+  </p>
+</div>
+
+</div>
+
+<div class="undo" id="undoBar">
+  <span id="undoText">削除しました</span>
+  <button id="undoBtn">元に戻す</button>
+</div>
+
+<script>
+"use strict";
+
+/* ===== 保存 ===== */
+var KEY="tdee_calc_v2", OLDKEY="tdee_calc_v1", mem=null;
+var LS=(function(){try{localStorage.setItem("__t","1");localStorage.removeItem("__t");return true;}catch(e){return false;}})();
+function rawLoad(k){ if(LS){try{return localStorage.getItem(k);}catch(e){return null;}} return mem; }
+function rawSave(s){ if(LS){try{localStorage.setItem(KEY,s);return true;}catch(e){mem=s;return false;}} mem=s; return false; }
+
+function blank(){
+  return {
+    act:{workdays:5,sleep:7,walkSpeed:"normal",
+         w_stand:2,w_standHeavy:2.0,w_sit:6,w_steps:7000,
+         commuteType:"train",commuteWalk:15,commuteRide:30,commuteBike:0,commuteDrive:0,
+         o_out:2,o_steps:4000,chores:1,choresLevel:2.5,
+         wtFreq:3,wtMin:60,wtLevel:5.0,caFreq:2,caMin:30,caType:"walk",
+         customs:[]},
+    prog:{intake:2000,months:6,floor:10},
+    inbody:[], activeIb:null
+  };
+}
+var D=blank();
+
+function load(){
+  var s=rawLoad(KEY);
+  if(!s){
+    /* 旧版からInBody履歴だけ引き継ぐ */
+    var old=rawLoad(OLDKEY);
+    if(old){ try{ var oo=JSON.parse(old); if(Array.isArray(oo.inbody)) D.inbody=oo.inbody; if(oo.activeIb) D.activeIb=oo.activeIb; }catch(e){} }
+    return;
+  }
+  try{
+    var o=JSON.parse(s), b=blank();
+    D={ act:Object.assign(b.act,o.act||{}),
+        prog:Object.assign(b.prog,o.prog||{}),
+        inbody:Array.isArray(o.inbody)?o.inbody:[],
+        activeIb:o.activeIb||null };
+    if(!Array.isArray(D.act.customs)) D.act.customs=[];
+  }catch(e){}
+}
+var saveTimer=null;
+function save(){
+  rawSave(JSON.stringify(D));
+  var el=$("savestate");
+  if(!LS){ el.textContent="※このブラウザでは保存できません"; el.className="savestate"; return; }
+  el.textContent="保存しました "+new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+  el.className="savestate on";
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer=setTimeout(function(){ el.textContent="自動保存オン"; el.className="savestate"; },2200);
+}
+
+/* ===== helpers ===== */
+function $(id){return document.getElementById(id);}
+function num(id){var e=$(id); if(!e) return 0; var v=parseFloat(e.value);return isFinite(v)?v:0;}
+function setv(id,v){var e=$(id); if(e) e.value=(v===null||v===undefined)?"":v;}
+function r1(n){return Math.round(n*10)/10;}
+function fmt(n){return Math.round(n).toLocaleString("ja-JP");}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+var SPEED={ slow:{mets:2.8,spm:90}, normal:{mets:3.5,spm:100}, fast:{mets:4.3,spm:110} };
+var CARDIO={ walk:null, jog:7.0, run:9.8, swim:6.0, bike:6.8 }; /* walk=歩く速さの設定に従う */
+
+var PRESETS=[
+ {name:"入浴・シャワー",mets:1.5},{name:"買い物(歩き回る)",mets:2.3},
+ {name:"料理・皿洗い",mets:2.0},{name:"そうじ(しっかり)",mets:3.5},
+ {name:"階段の上り下り(多い日)",mets:6.0},{name:"子どもやペットと遊ぶ",mets:3.0},
+ {name:"ヨガ・ストレッチ",mets:2.5},{name:"球技(サッカー・バスケ等)",mets:7.0},
+ {name:"ダンス",mets:5.0},{name:"ゴルフ(歩き)",mets:4.3},
+ {name:"立ち話・立って待つ",mets:1.8},{name:"ゲーム・PC(座って)",mets:1.5},
+ {name:"自由入力(強度を自分で入れる)",mets:0}
+];
+
+/* ===== InBody ===== */
+function activeInbody(){
+  if(!D.inbody.length) return null;
+  if(D.activeIb){ for(var i=0;i<D.inbody.length;i++) if(D.inbody[i].id===D.activeIb) return D.inbody[i]; }
+  return D.inbody.slice().sort(function(a,b){return a.date<b.date?1:-1;})[0];
+}
+function ibFat(r){ /* 体脂肪量kgを返す(fatMass優先、無ければ率から) */
+  if(!r) return null;
+  if(r.fatMass>0) return r.fatMass;
+  if(r.fatPct>0 && r.weight>0) return r.weight*r.fatPct/100;
+  return null;
+}
+
+/* ===== PAL(勤務日/休日を分けて積み上げ) ===== */
+function dayParts(kind,a){
+  var parts=[];
+  var sp=SPEED[a.walkSpeed]||SPEED.normal;
+  parts.push({name:"睡眠",mets:1.0,h:a.sleep,base:true});
+  parts.push({name:"家事",mets:parseFloat(a.choresLevel),h:a.chores});
+
+  /* 運動は週合計を日割り(勤務日・休日どちらにも均等) */
+  parts.push({name:"筋トレ",mets:parseFloat(a.wtLevel),h:a.wtFreq*a.wtMin/60/7});
+  var caMets = a.caType==="walk" ? sp.mets : CARDIO[a.caType];
+  var caH = a.caFreq*a.caMin/60/7;
+  parts.push({name:"有酸素運動",mets:caMets,h:caH});
+
+  var walkAlready = (a.caType==="walk") ? caH : 0; /* 歩数との二重計上を防ぐ */
+  var steps=0;
+
+  if(kind==="work"){
+    parts.push({name:"仕事(立ち作業)",mets:parseFloat(a.w_standHeavy),h:a.w_stand});
+    parts.push({name:"仕事(座り・休憩)",mets:1.5,h:a.w_sit});
+    if(a.commuteType==="walk"){ var h1=a.commuteWalk*2/60; parts.push({name:"通勤(徒歩)",mets:sp.mets,h:h1}); walkAlready+=h1; }
+    else if(a.commuteType==="train"){
+      var h2=a.commuteWalk*2/60; parts.push({name:"通勤(歩き)",mets:sp.mets,h:h2}); walkAlready+=h2;
+      parts.push({name:"通勤(乗車)",mets:1.5,h:a.commuteRide*2/60});
+    }
+    else if(a.commuteType==="bike"){ parts.push({name:"通勤(自転車)",mets:4.0,h:a.commuteBike*2/60}); }
+    else if(a.commuteType==="car"){ parts.push({name:"通勤(運転)",mets:1.5,h:a.commuteDrive*2/60}); }
+    steps=a.w_steps;
+  }else{
+    parts.push({name:"外出・立って過ごす",mets:1.8,h:a.o_out});
+    steps=a.o_steps;
+  }
+
+  /* 歩数 → 歩行時間(歩く速さで換算)。すでに数えた歩行時間を引く */
+  var stepH = steps>0 ? steps/sp.spm/60 : 0;
+  parts.push({name:"その他の歩行(歩数から)",mets:sp.mets,h:Math.max(0,stepH-walkAlready)});
+
+  /* カスタム活動 */
+  (a.customs||[]).forEach(function(c){
+    if(!(c.mets>0)||!(c.h>0)) return;
+    var h=0;
+    if(c.when==="every") h=c.h;
+    else if(c.when==="week") h=c.h/7;
+    else if(c.when==="work"&&kind==="work") h=c.h;
+    else if(c.when==="off"&&kind==="off") h=c.h;
+    if(h>0) parts.push({name:c.name||"追加の活動",mets:c.mets,h:h,custom:true});
+  });
+
+  var used=0; parts.forEach(function(p){used+=p.h;});
+  var over=false;
+  if(used>24){
+    over=true;
+    var sleepH=parts[0].h, rest=used-sleepH, room=Math.max(0,24-sleepH);
+    var k=rest>0?room/rest:0;
+    parts.forEach(function(p,i){ if(i>0) p.h*=k; });
+    used=24;
+  }
+  parts.push({name:"その他(座って過ごす)",mets:1.5,h:Math.max(0,24-used),base:true});
+
+  var sum=0; parts.forEach(function(p){sum+=p.mets*p.h;});
+  return { pal:sum/24, parts:parts, over:over };
+}
+
+function compute(){
+  readForm();
+  var a=D.act, ib=activeInbody();
+  var wd=Math.min(7,Math.max(0,a.workdays));
+  var wk=dayParts("work",a), off=dayParts("off",a);
+  var pal=(wk.pal*wd+off.pal*(7-wd))/7;
+  return {
+    ib:ib, bmr: ib?ib.bmr:null, pal:pal, palW:wk.pal, palO:off.pal,
+    tdee: ib?ib.bmr*pal:null, tdeeW: ib?ib.bmr*wk.pal:null, tdeeO: ib?ib.bmr*off.pal:null,
+    partsW:wk.parts, partsO:off.parts, over:wk.over||off.over, wd:wd
+  };
+}
+
+/* ===== 描画 ===== */
+function render(){
+  var c=compute();
+  $("wdCount").textContent="週"+c.wd+"日";
+  $("odCount").textContent="週"+(7-c.wd)+"日";
+
+  var warns=[];
+  if(!c.ib){
+    $("rTdee").textContent="—"; $("rBmr").textContent="—"; $("rPal").textContent=c.pal.toFixed(2);
+    $("rBmrSrc").textContent="未入力"; $("rNote").textContent="InBodyの基礎代謝を入れると計算が始まります";
+    $("rPalNote").textContent="勤務日 "+c.palW.toFixed(2)+" / 休日 "+c.palO.toFixed(2);
+    warns.push({t:"alert",s:"InBodyの測定値が未入力です",b:"このツールは基礎代謝に実測値だけを使います。「1 — InBody」で基礎代謝と体重を保存してください。"});
+  }else{
+    $("rTdee").innerHTML=fmt(c.tdee)+'<small>kcal / 日</small>';
+    $("rBmr").innerHTML=fmt(c.bmr)+'<small>kcal</small>';
+    $("rPal").textContent=c.pal.toFixed(2);
+    $("rBmrSrc").textContent="実測 "+esc(c.ib.date);
+    $("rNote").textContent="勤務日 "+fmt(c.tdeeW)+"kcal / 休日 "+fmt(c.tdeeO)+"kcal ・ 基礎代謝 "+fmt(c.bmr)+" × PAL "+c.pal.toFixed(2);
+    $("rPalNote").textContent="勤務日 "+c.palW.toFixed(2)+" / 休日 "+c.palO.toFixed(2);
+  }
+  if(c.over) warns.push({t:"warn",s:"活動時間の合計が24時間を超えていました",b:"睡眠以外を比例で縮めて収めています。時間の入れすぎがないか見直してください。"});
+  if(c.pal>2.2) warns.push({t:"warn",s:"活動レベルがかなり高い数字です",b:"PAL "+c.pal.toFixed(2)+"。運動・歩数・追加活動が重複していないか確認してください。"});
+  if(c.pal<1.3) warns.push({t:"warn",s:"活動レベルがかなり低い数字です",b:"PAL "+c.pal.toFixed(2)+"。入れ忘れている活動がないか確認してください。"});
+  $("warnBox").innerHTML=warns.map(function(x){return '<div class="msg '+x.t+'"><strong>'+x.s+'</strong>'+x.b+'</div>';}).join("");
+
+  renderBreakdown(c);
+  renderProgress(c);
+  if(c.tdee) $("ckBtn").setAttribute("data-est",Math.round(c.tdee)); else $("ckBtn").removeAttribute("data-est");
+}
+
+function renderBreakdown(c){
+  if(!c.ib){ $("breakdown").innerHTML='<p class="empty">InBodyの基礎代謝を入れると表示されます。</p>'; return; }
+  /* 週平均1日あたりに合成 */
+  var map={}, order=[];
+  function add(parts,w){
+    parts.forEach(function(p){
+      var k=p.name;
+      if(!map[k]){ map[k]={name:k,mets:p.mets,h:0,base:!!p.base}; order.push(k); }
+      map[k].h+=p.h*w;
+    });
+  }
+  add(c.partsW,c.wd/7); add(c.partsO,(7-c.wd)/7);
+  var per=c.bmr/24;
+  var rows=order.map(function(k){var p=map[k]; return {name:p.name,mets:p.mets,h:p.h,kcal:per*p.mets*p.h,base:p.base};})
+                .filter(function(r){return r.h>0.005;})
+                .sort(function(a,b){return b.kcal-a.kcal;});
+  var max=rows.length?rows[0].kcal:1;
+  var body=rows.map(function(r){
+    return '<tr'+(r.base?' class="dim"':'')+'><td>'+esc(r.name)+'</td>'+
+      '<td>'+r.h.toFixed(2)+' h</td><td>'+r.mets.toFixed(1)+'</td>'+
+      '<td>'+fmt(r.kcal)+' kcal</td>'+
+      '<td class="bar"><span class="barwrap"><i class="'+(r.base?'rest':'')+'" style="width:'+(r.kcal/max*100).toFixed(1)+'%"></i></span></td></tr>';
+  }).join("");
+  $("breakdown").innerHTML=
+    '<table><tr><th>行動</th><th>時間/日</th><th>強度</th><th>消費</th><th></th></tr>'+body+
+    '<tr class="total"><td>合計(週平均の1日)</td><td>24.00 h</td><td>—</td><td>'+fmt(c.tdee)+' kcal</td><td></td></tr></table>';
+}
+
+/* ===== 推移 ===== */
+function renderProgress(c){
+  var box=$("pgBody");
+  var ib=c.ib;
+  var fat0=ibFat(ib);
+  if(!ib||fat0===null){
+    box.innerHTML='<p class="empty">InBodyの体重と、体脂肪量(または体脂肪率)を保存すると表示されます。</p>';
+    return;
+  }
+  var intake=D.prog.intake, months=Math.min(60,Math.max(1,D.prog.months)), floor=D.prog.floor;
+  var tdee=c.tdee;
+  var deficit=tdee-intake;
+  var perMonth=deficit*30/7200;
+
+  var LBM=ib.weight-fat0;
+  var startDate=new Date(ib.date+"T00:00:00");
+  function mLabel(add){
+    var d=new Date(startDate); d.setMonth(d.getMonth()+add);
+    return (d.getMonth()+1)+"月";
+  }
+
+  var head='<div class="msg"><strong>1日 '+fmt(intake)+'kcal なら、アンダーカロリーは '+fmt(deficit)+'kcal/日('+fmt(deficit*30)+'kcal/月)</strong>'+
+    '体脂肪1kg=7,200kcalで、毎月およそ '+r1(perMonth)+'kg 減る計算です。筋肉(除脂肪 '+r1(LBM)+'kg)は減らさない前提。基礎代謝は次に測るまで '+fmt(c.bmr)+'kcal で固定します。</div>';
+
+  if(deficit<=0){
+    box.innerHTML=head+'<div class="msg warn"><strong>摂取が消費以上なので、体重は減らない計算です</strong>摂取カロリーを消費('+fmt(tdee)+'kcal)より下げると予測が出ます。</div>';
+    return;
+  }
+
+  var rows=[], w=ib.weight, crossed=null, stoppedZero=false;
+  for(var m=1;m<=months;m++){
+    var nw=w-perMonth;
+    var nfat=nw-LBM;
+    if(nfat<=0){ stoppedZero=true; break; } /* マイナスは絶対に出さない */
+    var npct=nfat/nw*100;
+    if(crossed===null && npct<floor) crossed=m;
+    rows.push({m:m,label:mLabel(m),weight:nw,fat:nfat,pct:npct,below:npct<floor});
+    w=nw;
+  }
+
+  var startPct=fat0/ib.weight*100;
+  var table='<table>'+
+    '<tr><th>月</th><th>体重</th><th>脂肪量</th><th>脂肪率</th><th>累計減少</th></tr>'+
+    '<tr class="startrow"><td>'+mLabel(0)+'(測定)</td><td>'+r1(ib.weight).toFixed(1)+' kg</td><td>'+r1(fat0).toFixed(1)+' kg</td><td>'+r1(startPct).toFixed(1)+' %</td><td>—</td></tr>'+
+    rows.map(function(r){
+      return '<tr'+(r.below?' class="floorless"':'')+'><td>'+esc(r.label)+'</td>'+
+        '<td>'+r1(r.weight).toFixed(1)+' kg</td><td>'+r1(r.fat).toFixed(1)+' kg</td>'+
+        '<td>'+r1(r.pct).toFixed(1)+' %'+(r.below?' ⚠':'')+'</td>'+
+        '<td>-'+r1(ib.weight-r.weight).toFixed(1)+' kg</td></tr>';
+    }).join("")+
+    '</table>';
+
+  var notes="";
+  if(crossed!==null) notes+='<div class="msg alert"><strong>'+mLabel(crossed)+'以降は下限('+floor+'%)を下回る予測です</strong>赤い行は健康を損なうおそれのある領域です。そこまで行く前に、摂取カロリーを消費と同じにして維持に切り替えるのがおすすめです。</div>';
+  if(stoppedZero) notes+='<div class="msg warn"><strong>これ以上は体脂肪がなくなるため、予測を打ち切りました</strong></div>';
+
+  box.innerHTML=head+chartSVG(c,ib,LBM,rows,floor)+table+notes;
+}
+
+function chartSVG(c,ib,LBM,rows,floor){
+  var W=880,H=280,L=56,R=16,T=18,B=34;
+  var maxM=Math.max(1,D.prog.months);
+  var pts=[{m:0,w:ib.weight}];
+  rows.forEach(function(r){pts.push({m:r.m,w:r.weight});});
+
+  var startT=new Date(ib.date+"T00:00:00").getTime();
+  var actual=D.inbody.slice().sort(function(a,b){return a.date<b.date?-1:1;})
+    .map(function(r){ return {m:(new Date(r.date+"T00:00:00").getTime()-startT)/(1000*60*60*24*30.44), w:r.weight}; })
+    .filter(function(p){return p.m>=-0.05&&p.m<=maxM;});
+
+  var floorW=LBM/(1-floor/100);
+  var ws=pts.map(function(p){return p.w;}).concat(actual.map(function(p){return p.w;}));
+  ws.push(floorW);
+  var wmax=Math.max.apply(null,ws)+1, wmin=Math.min.apply(null,ws)-1;
+  if(wmin<0) wmin=0;
+
+  function X(m){return L+(W-L-R)*(m/maxM);}
+  function Y(w){return T+(H-T-B)*(1-(w-wmin)/(wmax-wmin||1));}
+
+  var line=pts.map(function(p,i){return (i?"L":"M")+X(p.m).toFixed(1)+","+Y(p.w).toFixed(1);}).join(" ");
+  var dots=actual.map(function(p){return '<circle cx="'+X(Math.max(0,p.m)).toFixed(1)+'" cy="'+Y(p.w).toFixed(1)+'" r="5" fill="#B5822A"/>';}).join("");
+
+  var ticks="", stepM=maxM<=12?1:(maxM<=24?2:(maxM<=36?3:5));
+  for(var m=0;m<=maxM;m+=stepM){
+    ticks+='<line x1="'+X(m)+'" y1="'+(H-B)+'" x2="'+X(m)+'" y2="'+(H-B+5)+'" stroke="#D2DAE1"/>'+
+           '<text x="'+X(m)+'" y="'+(H-B+20)+'" font-size="11" fill="#5A6B7A" text-anchor="middle" font-family="monospace">'+m+'</text>';
+  }
+  var gy="";
+  for(var k=0;k<=4;k++){
+    var wv=wmin+(wmax-wmin)*k/4;
+    gy+='<line x1="'+L+'" y1="'+Y(wv)+'" x2="'+(W-R)+'" y2="'+Y(wv)+'" stroke="#EDF0F3"/>'+
+        '<text x="'+(L-8)+'" y="'+(Y(wv)+4)+'" font-size="11" fill="#5A6B7A" text-anchor="end" font-family="monospace">'+r1(wv).toFixed(1)+'</text>';
+  }
+  var band="";
+  if(floorW>wmin&&floorW<wmax){
+    var fy=Y(floorW);
+    band='<rect x="'+L+'" y="'+fy+'" width="'+(W-L-R)+'" height="'+Math.max(0,(H-B)-fy)+'" fill="url(#hatch)"/>'+
+         '<line x1="'+L+'" y1="'+fy+'" x2="'+(W-R)+'" y2="'+fy+'" stroke="#8A94A0" stroke-width="2"/>'+
+         '<text x="'+(L+8)+'" y="'+(fy-7)+'" font-size="11" fill="#5A6B7A" font-family="monospace">下限 体脂肪率'+floor+'% = '+r1(floorW).toFixed(1)+'kg</text>';
+  }
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;margin:6px 0 14px" role="img" aria-label="体重推移グラフ">'+
+    '<defs><pattern id="hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">'+
+    '<line x1="0" y1="0" x2="0" y2="7" stroke="#D2DAE1" stroke-width="3"/></pattern></defs>'+
+    gy+band+
+    '<line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="#16222E"/>'+ticks+
+    '<path d="'+line+'" fill="none" stroke="#1F6F8B" stroke-width="3"/>'+dots+
+    '<text x="'+(W-R)+'" y="'+(H-4)+'" font-size="11" fill="#5A6B7A" text-anchor="end" font-family="monospace">青=予測 / 黄の点=実測(InBody) ・ 横軸=月 縦軸=kg</text></svg>';
+}
+
+/* ===== フォーム ===== */
+function readForm(){
+  D.act.workdays=num("workdays"); D.act.sleep=num("sleep"); D.act.walkSpeed=$("walkSpeed").value;
+  D.act.w_stand=num("w_stand"); D.act.w_standHeavy=parseFloat($("w_standHeavy").value);
+  D.act.w_sit=num("w_sit"); D.act.w_steps=num("w_steps");
+  D.act.commuteType=$("commuteType").value; D.act.commuteWalk=num("commuteWalk");
+  D.act.commuteRide=num("commuteRide"); D.act.commuteBike=num("commuteBike"); D.act.commuteDrive=num("commuteDrive");
+  D.act.o_out=num("o_out"); D.act.o_steps=num("o_steps");
+  D.act.chores=num("chores"); D.act.choresLevel=parseFloat($("choresLevel").value);
+  D.act.wtFreq=num("wtFreq"); D.act.wtMin=num("wtMin"); D.act.wtLevel=parseFloat($("wtLevel").value);
+  D.act.caFreq=num("caFreq"); D.act.caMin=num("caMin"); D.act.caType=$("caType").value;
+  D.prog.intake=num("pg_intake"); D.prog.months=num("pg_months")||6; D.prog.floor=num("pg_floor")||10;
+  readCustoms();
+}
+function fillForm(){
+  var a=D.act;
+  setv("workdays",a.workdays); setv("sleep",a.sleep); $("walkSpeed").value=a.walkSpeed;
+  setv("w_stand",a.w_stand); $("w_standHeavy").value=Number(a.w_standHeavy).toFixed(1);
+  setv("w_sit",a.w_sit); setv("w_steps",a.w_steps);
+  $("commuteType").value=a.commuteType;
+  setv("commuteWalk",a.commuteWalk); setv("commuteRide",a.commuteRide);
+  setv("commuteBike",a.commuteBike); setv("commuteDrive",a.commuteDrive);
+  setv("o_out",a.o_out); setv("o_steps",a.o_steps);
+  setv("chores",a.chores); $("choresLevel").value=Number(a.choresLevel).toFixed(1);
+  setv("wtFreq",a.wtFreq); setv("wtMin",a.wtMin); $("wtLevel").value=Number(a.wtLevel).toFixed(1);
+  setv("caFreq",a.caFreq); setv("caMin",a.caMin); $("caType").value=a.caType;
+  setv("pg_intake",D.prog.intake); setv("pg_months",D.prog.months); setv("pg_floor",D.prog.floor);
+  syncCommute(); renderCustoms();
+}
+function syncCommute(){
+  var t=$("commuteType").value;
+  $("wrapCommuteWalk").className=(t==="walk"||t==="train")?"field":"field hidden";
+  $("wrapCommuteRide").className=(t==="train")?"field":"field hidden";
+  $("wrapCommuteBike").className=(t==="bike")?"field":"field hidden";
+  $("wrapCommuteDrive").className=(t==="car")?"field":"field hidden";
+}
+
+/* ===== カスタム活動 ===== */
+function renderCustoms(){
+  var box=$("customList");
+  box.innerHTML=D.act.customs.map(function(c,i){
+    var opts=PRESETS.map(function(p,j){
+      return '<option value="'+j+'"'+(p.name===c.preset?" selected":"")+'>'+esc(p.name)+(p.mets?'('+p.mets+')':'')+'</option>';
+    }).join("");
+    return '<div class="customrow" data-i="'+i+'">'+
+      '<div class="field"><label class="f">活動</label><select data-ck="preset">'+opts+'</select></div>'+
+      '<div class="field"><label class="f">強度</label><input type="number" data-ck="mets" step="0.1" min="1" max="15" value="'+(c.mets||"")+'"></div>'+
+      '<div class="field"><label class="f">時間 <span class="hint">h</span></label><input type="number" data-ck="h" step="0.25" min="0" max="16" value="'+(c.h||"")+'"></div>'+
+      '<div class="field"><label class="f">いつ</label><select data-ck="when">'+
+        '<option value="every"'+(c.when==="every"?" selected":"")+'>毎日</option>'+
+        '<option value="work"'+(c.when==="work"?" selected":"")+'>勤務日だけ</option>'+
+        '<option value="off"'+(c.when==="off"?" selected":"")+'>休日だけ</option>'+
+        '<option value="week"'+(c.when==="week"?" selected":"")+'>週合計(自動で日割り)</option>'+
+      '</select></div>'+
+      '<button class="btn danger sm" data-ckdel="'+i+'" style="margin-bottom:1px">削除</button>'+
+    '</div>';
+  }).join("");
+}
+function readCustoms(){
+  var rows=document.querySelectorAll("#customList .customrow");
+  var out=[];
+  Array.prototype.forEach.call(rows,function(row){
+    var presetIdx=parseInt(row.querySelector('[data-ck=preset]').value,10);
+    var p=PRESETS[presetIdx]||PRESETS[PRESETS.length-1];
+    var mets=parseFloat(row.querySelector('[data-ck=mets]').value)||0;
+    var h=parseFloat(row.querySelector('[data-ck=h]').value)||0;
+    var when=row.querySelector('[data-ck=when]').value;
+    out.push({preset:p.name,name:p.mets?p.name:"自由入力",mets:mets,h:h,when:when});
+  });
+  D.act.customs=out;
+}
+$("addCustom").onclick=function(){
+  readForm();
+  D.act.customs.push({preset:PRESETS[0].name,name:PRESETS[0].name,mets:PRESETS[0].mets,h:0.5,when:"every"});
+  renderCustoms(); save(); render();
+};
+$("customList").addEventListener("click",function(e){
+  var del=e.target.closest("[data-ckdel]");
+  if(del){ readForm(); D.act.customs.splice(parseInt(del.getAttribute("data-ckdel"),10),1); renderCustoms(); save(); render(); }
+});
+$("customList").addEventListener("change",function(e){
+  if(e.target.getAttribute("data-ck")==="preset"){
+    var row=e.target.closest(".customrow");
+    var p=PRESETS[parseInt(e.target.value,10)];
+    if(p&&p.mets>0) row.querySelector('[data-ck=mets]').value=p.mets;
+  }
+  readForm(); save(); render();
+});
+$("customList").addEventListener("input",function(){ readForm(); save(); render(); });
+
+/* ===== InBody保存・履歴 ===== */
+function ibValidate(){
+  var bmr=num("ib_bmr"), w=num("ib_weight"), fm=num("ib_fatmass"), fp=num("ib_fatpct");
+  var box=$("ibCheck"); box.innerHTML="";
+  if(!bmr&&!w&&!fm&&!fp) return {ok:false,empty:true};
+  var errs=[],warns=[];
+  if(!(bmr>=600&&bmr<=4000)) errs.push("基礎代謝を 600〜4000kcal の範囲で入れてください。");
+  if(!(w>0)) errs.push("体重を入れてください。");
+  if(fp&&(fp<=0||fp>=70)) errs.push("体脂肪率が 0〜70% の範囲外です。");
+  if(fm&&w&&fm>=w) errs.push("体脂肪量が体重以上になっています。");
+  if(!errs.length&&w>0&&fm>0&&fp>0){
+    var calc=fm/w*100;
+    if(Math.abs(calc-fp)>1.0) warns.push("体脂肪量から計算すると "+r1(calc)+"% ですが、入力は "+r1(fp)+"% です。打ち間違いかもしれません。");
+  }
+  if(errs.length){ box.innerHTML='<div class="msg alert"><strong>保存できません</strong>'+esc(errs.join(" / "))+'</div>'; return {ok:false}; }
+  if(warns.length) box.innerHTML='<div class="msg warn"><strong>数字がズレています</strong>'+esc(warns.join(" / "))+'このまま保存してもかまいません。</div>';
+  return {ok:true,bmr:bmr,w:w,fm:fm,fp:fp};
+}
+function renderIbList(){
+  var box=$("ibList");
+  if(!D.inbody.length){ box.innerHTML='<p class="empty">まだ測定値がありません。</p>'; return; }
+  var act=activeInbody();
+  var sorted=D.inbody.slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  box.innerHTML=sorted.map(function(r){
+    var on=act&&act.id===r.id;
+    var fat=ibFat(r);
+    return '<div class="logrow"><span class="d">'+esc(r.date)+'</span>'+
+      '<span class="m">'+r1(r.weight)+'kg'+(fat!==null?' / 脂肪 '+r1(fat)+'kg('+r1(fat/r.weight*100)+'%)':'')+' / 基礎代謝 '+fmt(r.bmr)+'kcal</span>'+
+      (on?'<span class="tag">計算に使用中</span>':'<button class="btn ghost sm" data-use="'+r.id+'">これを使う</button>')+
+      '<button class="btn danger sm" data-del="'+r.id+'">削除</button></div>';
+  }).join("");
+}
+$("ibSave").onclick=function(){
+  var v=ibValidate();
+  if(!v.ok){ if(v.empty) alert("基礎代謝と体重を入力してください。"); return; }
+  var date=$("ib_date").value||today();
+  if(D.inbody.filter(function(r){return r.date===date;}).length){
+    if(!confirm(date+" の測定値がすでにあります。上書きしますか?")) return;
+    D.inbody=D.inbody.filter(function(r){return r.date!==date;});
+  }
+  var rec={id:"ib_"+Date.now(),date:date,bmr:v.bmr,weight:v.w,fatMass:v.fm||null,fatPct:v.fp||null};
+  D.inbody.push(rec); D.activeIb=rec.id;
+  save(); renderIbList(); render();
+  $("ibCheck").innerHTML='<div class="msg good"><strong>保存しました</strong>基礎代謝 '+fmt(v.bmr)+'kcal を計算に使っています。</div>';
+};
+$("ibList").addEventListener("click",function(e){
+  var use=e.target.closest("[data-use]"), del=e.target.closest("[data-del]");
+  if(use){ D.activeIb=use.getAttribute("data-use"); save(); renderIbList(); render(); return; }
+  if(del){
+    var id=del.getAttribute("data-del");
+    if(!confirm("この測定値を削除します。元に戻せません。よろしいですか?")) return;
+    var removed=D.inbody.filter(function(r){return r.id===id;})[0];
+    var wasActive=D.activeIb===id;
+    D.inbody=D.inbody.filter(function(r){return r.id!==id;});
+    if(wasActive) D.activeIb=D.inbody.length?activeInbody().id:null;
+    save(); renderIbList(); render();
+    showUndo("測定値を削除しました",function(){ D.inbody.push(removed); if(wasActive) D.activeIb=removed.id; });
+  }
+});
+
+/* ===== 元に戻す ===== */
+var undoFn=null, undoTimer=null;
+function showUndo(text,fn){
+  undoFn=fn; $("undoText").textContent=text; $("undoBar").className="undo show";
+  if(undoTimer) clearTimeout(undoTimer);
+  undoTimer=setTimeout(function(){ $("undoBar").className="undo"; undoFn=null; },7000);
+}
+$("undoBtn").onclick=function(){
+  if(undoFn){ undoFn(); save(); renderIbList(); render(); }
+  $("undoBar").className="undo"; undoFn=null;
+};
+
+/* ===== 実測で確かめる ===== */
+$("ckBtn").onclick=function(){
+  var days=num("ck_days"), intake=num("ck_intake"), s=num("ck_start"), e=num("ck_end");
+  var box=$("ckResult");
+  if(!(days>=7)||!(intake>0)||!(s>0)||!(e>0)){
+    box.innerHTML='<div class="msg warn"><strong>4つとも入れてください</strong>期間は7日以上。短いと水分の増減にまぎれます。</div>';
+    return;
+  }
+  var actual=intake+(s-e)*7200/days;
+  var est=parseFloat(this.getAttribute("data-est"))||0;
+  var html='<div class="msg good"><strong>実測の消費カロリー:'+fmt(actual)+' kcal / 日</strong>';
+  if(est>0){
+    var diff=actual-est, pct=Math.abs(diff)/est*100;
+    var verdict=pct<7?"推定はよく合っています。":(pct<15?"ややズレています。実測のほうを目安にしてください。":"大きくズレています。実測のほうが正しいので、こちらを基準に。生活時間の入力を見直すとPALが近づきます。");
+    html+='推定は '+fmt(est)+' kcal。差は '+(diff>0?"+":"")+fmt(diff)+' kcal('+r1(pct)+'%)。'+verdict;
+  }
+  html+='</div><p class="small">計算式:平均摂取 '+fmt(intake)+'kcal + (体重の変化 '+r1(s-e)+'kg × 7200) ÷ '+days+'日</p>';
+  box.innerHTML=html;
+};
+
+/* ===== データ ===== */
+$("exportBtn").onclick=function(){
+  readForm();
+  var blob=new Blob([JSON.stringify(D,null,2)],{type:"application/json"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="消費カロリー計算_バックアップ_"+today()+".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+};
+$("importBtn").onclick=function(){ $("importFile").click(); };
+$("importFile").onchange=function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var o=JSON.parse(r.result);
+      if(!o.act&&!o.inbody) throw new Error("形式が違います");
+      if(!confirm("読み込むと、今の入力は置き換わります。実行しますか?")) return;
+      rawSave(JSON.stringify(o)); D=blank(); load(); fillForm(); renderIbList(); render(); save();
+      alert("読み込みました。");
+    }catch(err){ alert("このファイルは読み込めませんでした。書き出したJSONファイルを選んでください。"); }
+  };
+  r.readAsText(f); e.target.value="";
+};
+$("resetBtn").onclick=function(){
+  if(!confirm("入力とInBody履歴を全部消します。先に「全データを書き出す」で保存しましたか?\n\nこのまま進めますか?")) return;
+  if(!confirm("本当に実行します。元に戻せません。よろしいですか?")) return;
+  D=blank(); save(); fillForm(); renderIbList(); render();
+  alert("初期状態に戻しました。");
+};
+
+/* ===== events ===== */
+document.addEventListener("input",function(e){
+  var t=e.target;
+  if(t.closest("#customList")) return; /* カスタムは専用ハンドラ */
+  if(t.id&&t.id.indexOf("ib_")===0){ ibValidate(); return; }
+  if(t.id&&t.id.indexOf("ck_")===0) return;
+  if(t.tagName==="INPUT"||t.tagName==="SELECT"){ syncCommute(); render(); save(); }
+});
+document.addEventListener("change",function(e){
+  var t=e.target;
+  if(t.closest("#customList")) return;
+  if(t.id&&(t.id.indexOf("ib_")===0||t.id.indexOf("ck_")===0)) return;
+  if(t.tagName==="INPUT"||t.tagName==="SELECT"){ syncCommute(); render(); save(); }
+});
+
+/* ===== init ===== */
+load();
+fillForm();
+$("ib_date").value=today();
+renderIbList();
+render();
+if(!LS) $("savestate").textContent="※このブラウザでは保存できません";
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){
+    navigator.serviceWorker.register("./sw.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
